@@ -136,6 +136,7 @@ close_ime() {
     if ime_up; then adb shell input keyevent KEYCODE_BACK; sleep 1; else return 0; fi
   done
 }
+LW=$H; LH=$W     # the phone is sideways now: the same screen, rotated
 close_ime
 adb shell input tap 6 6
 sleep 2
@@ -150,8 +151,7 @@ echo "keyboard up after closing: $(ime_up && echo yes || echo no)"
 adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
 adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
 
-say "start a match on the device (the phone is sideways now, so the tap grid rotates too)"
-LW=$H; LH=$W     # landscape dimensions of the same screen
+say "start a match on the device"
 phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
 echo "landscape tap grid: ${LW} x ${LH}"
 for p in 72 78 84 90; do
