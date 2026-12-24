@@ -1,0 +1,173 @@
+name: بناء APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: نسخ صفحة اللعبة داخل أصول فلاتر
+        run: |
+          mkdir -p flutter_app/assets/web
+          cp -r app/. flutter_app/assets/web/
+          ls -la flutter_app/assets/web
+
+      - name: توليد مجلد أندرويد وضبط المانيفست
+        working-directory: flutter_app
+        run: |
+          flutter create --platforms=android --org com.mohamedbadr --project-name mbarena /tmp/gen
+          cp -r /tmp/gen/android ./android
+          python3 - <<'PY'
+          import pathlib, re
+
+          # ---- Kotlin pinned: mobile_scanner's AAR is built with Kotlin 1.9 metadata
+          for f in ['android/settings.gradle', 'android/settings.gradle.kts']:
+              p = pathlib.Path(f)
+              if p.exists():
+                  s = p.read_text()
+                  s = s.replace('1.8.22', '1.9.24').replace('1.7.10', '1.9.24')
+                  p.write_text(s)
+
+          # ---- app label: Arabic + Latin, kept in a resource so it is encoded correctly
+          res = pathlib.Path('android/app/src/main/res/values')
+          res.mkdir(parents=True, exist_ok=True)
+          (res / 'strings.xml').write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <string name="app_name">MB لإطلاق النار</string>\n'
+              '</resources>\n', encoding='utf-8')
+
+          m = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = m.read_text(encoding='utf-8')
+          s = re.sub(r'android:label="[^"]*"', 'android:label="@string/app_name"', s, count=1)
+          # LAN game: the app itself is the HTTP/WebSocket server, so cleartext
+          # traffic to the local network must be allowed. Nothing sensitive is sent.
+          if 'usesCleartextTraffic' not in s:
+              s = s.replace('<application',
+                            '<application\n        android:usesCleartextTraffic="true"', 1)
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
+              '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>',
+              '<uses-permission android:name="android.permission.CAMERA"/>',
+          ]
+          for perm in perms:
+              if perm.split('"')[1] not in s:
+                  s = s.replace('<application', perm + '\n    <application', 1)
+          # deep link: mbarena://host opens hosting directly
+          if 'mbarena' not in s:
+              s = s.replace('</activity>', '''    <intent-filter>
+                    <action android:name="android.intent.action.VIEW" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE" />
+                    <data android:scheme="mbarena" android:host="host" />
+                </intent-filter>
+            </activity>''', 1)
+          m.write_text(s, encoding='utf-8')
+          print(s)
+          PY
+
+      - name: تنزيل الحزم
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: ترقيع توافق Gradle في إضافة WebView
+        run: |
+          for d in ~/.pub-cache/hosted/pub.dev/flutter_inappwebview_android-*; do
+            if [ -f "$d/android/build.gradle" ]; then
+              sed -i "s/proguard-android\\.txt/proguard-android-optimize.txt/g" "$d/android/build.gradle" || true
+            fi
+          done
+
+      - name: توليد أيقونة التطبيق
+        working-directory: flutter_app
+        run: dart run flutter_launcher_icons
+
+      - name: بناء APK
+        working-directory: flutter_app
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mbarena-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: التحقق على محاكي أندرويد 11
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel auto
+          script: |
+            set -x
+            APK=flutter_app/build/app/outputs/flutter-apk/app-release.apk
+            adb install -r "$APK"
+            adb shell pm list packages | grep mbarena
+            echo "--- application label as Android sees it"
+            adb shell cmd package resolve-activity --brief com.mohamedbadr.mbarena || true
+            adb logcat -c
+            # open hosting directly through the app's deep link
+            adb shell am start -W -a android.intent.action.VIEW -d "mbarena://host" com.mohamedbadr.mbarena
+            sleep 15
+            adb exec-out screencap -p > /tmp/01-host-screen.png
+            echo "--- is the in-app server listening?"
+            adb shell "cat /proc/net/tcp /proc/net/tcp6" | head -30 || true
+            adb forward tcp:8080 tcp:8080
+            for i in 1 2 3 4 5; do
+              if curl -sS --max-time 4 http://127.0.0.1:8080/ping | grep -q ok; then echo "PING OK"; break; fi
+              echo "waiting for the server... ($i)"; sleep 3
+            done
+            curl -sS --max-time 5 http://127.0.0.1:8080/ping || (echo "FAIL: in-app HTTP server not reachable"; exit 1)
+            echo
+            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
+            curl -sS --max-time 5 http://127.0.0.1:8080/ | head -5
+            # open the game view (tap the primary button on the host screen)
+            adb shell input tap 540 1460
+            sleep 8
+            adb exec-out screencap -p > /tmp/02-game-view.png
+            echo "--- lobby state after the host page loaded"
+            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
+            # a guest joins over the same WebSocket relay
+            node test/ws-check.mjs 8080 || (echo "FAIL: device WebSocket relay"; exit 1)
+            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
+            sleep 2
+            adb exec-out screencap -p > /tmp/03-lobby-two-players.png
+            # launcher icon + Arabic label on the home screen
+            adb shell input keyevent KEYCODE_HOME
+            sleep 4
+            adb exec-out screencap -p > /tmp/04-launcher.png
+            adb logcat -d > /tmp/logcat.txt || true
+            echo "--- focus"; adb shell dumpsys window | grep -E "mCurrentFocus" || true
+            echo "--- errors"; grep -iE "cleartext|FATAL|crash" /tmp/logcat.txt | head -20 || true
+            if grep -qi "FATAL EXCEPTION" /tmp/logcat.txt; then echo "FAIL: app crashed"; exit 1; fi
+            if grep -qi "CLEARTEXT_NOT_PERMITTED" /tmp/logcat.txt; then echo "FAIL: cleartext blocked"; exit 1; fi
+            echo "EMULATOR VERIFICATION DONE"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: |
+            /tmp/*.png
+            /tmp/logcat.txt
+          if-no-files-found: warn

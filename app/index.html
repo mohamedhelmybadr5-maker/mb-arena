@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0e14" />
+  <title>MB Arena</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ================= LOBBY ================= -->
+  <div id="lobby" class="screen">
+    <div class="topbar">
+      <div class="brand"><span class="logo">MB</span><span class="brandtxt" data-i="title">ARENA</span></div>
+      <button id="langBtn" class="chip">EN</button>
+    </div>
+
+    <div id="joinBox" class="card joinbox">
+      <div class="lbl" data-i="joinAt">Join at</div>
+      <div id="joinUrl" class="url">http://…</div>
+      <div class="hint" data-i="joinHint">Same Wi-Fi or hotspot</div>
+    </div>
+
+    <div class="card">
+      <div class="row between">
+        <div class="lbl" data-i="players">Players</div>
+        <div id="playerCount" class="count">0/4</div>
+      </div>
+      <div id="playerList" class="players"></div>
+    </div>
+
+    <div class="card">
+      <div class="lbl" data-i="yourName">Your name</div>
+      <input id="nameInput" class="input" maxlength="12" autocomplete="off" />
+      <div class="lbl" data-i="look">Character</div>
+      <div id="lookGrid" class="looks"></div>
+      <div class="lbl" data-i="team">Team</div>
+      <div class="row">
+        <button id="teamBlue" class="teamBtn blue" data-i="blue">Blue</button>
+        <button id="teamRed" class="teamBtn red" data-i="red">Red</button>
+      </div>
+      <button id="readyBtn" class="btn primary wide" data-i="ready">Ready</button>
+    </div>
+
+    <div id="hostBox" class="card hidden">
+      <div class="lbl" data-i="mode">Mode</div>
+      <div class="row">
+        <button id="mode1" class="modeBtn">1v1</button>
+        <button id="mode2" class="modeBtn">2v2</button>
+      </div>
+      <button id="startBtn" class="btn go wide" data-i="start">Start match</button>
+      <div id="startHint" class="hint"></div>
+    </div>
+
+    <div id="lobbyMsg" class="msg"></div>
+    <div class="credit">MB · محمد بدر · 01040982518</div>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div class="hudtop">
+      <div class="scoreWrap">
+        <span id="scoreBlue" class="sb">0</span>
+        <span id="roundInfo" class="rinfo">R1</span>
+        <span id="scoreRed" class="sr">0</span>
+      </div>
+    </div>
+    <div id="hpWrap" class="hpwrap"><div id="hpBar" class="hpbar"></div><span id="hpText">100</span></div>
+    <div id="stickL" class="stick hidden"><div class="knob"></div></div>
+    <div id="stickR" class="stick hidden"><div class="knob"></div></div>
+    <div id="deadMsg" class="dead hidden"></div>
+    <div id="killMsg" class="killmsg"></div>
+    <div id="banner" class="banner hidden"></div>
+  </div>
+
+  <!-- ================= RESULT ================= -->
+  <div id="result" class="screen hidden">
+    <div class="card center">
+      <div id="resTitle" class="restitle">—</div>
+      <div id="resTable" class="restable"></div>
+      <button id="againBtn" class="btn primary wide hidden" data-i="rematch">Rematch</button>
+      <div id="resWait" class="hint"></div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

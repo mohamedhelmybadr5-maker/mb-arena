@@ -1,0 +1,716 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import 'game_server.dart';
+import 'scan_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0xFF0A0E14),
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFF0A0E14),
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+  // `adb shell am start -d mbarena://host` (or a future NFC/QR deep link)
+  // opens the hosting screen directly.
+  final route = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+  runApp(MbApp(startHosting: route.contains('mbarena://host')));
+}
+
+const Color kBg = Color(0xFF0A0E14);
+const Color kCard = Color(0xFF111A24);
+const Color kGreen = Color(0xFF2EC27E);
+const Color kLine = Color(0xFF1E2B39);
+
+/// App language for the shell UI (the game page has its own switch).
+bool gArabic = true;
+
+String tr(String ar, String en) => gArabic ? ar : en;
+
+class MbApp extends StatefulWidget {
+  const MbApp({super.key, this.startHosting = false});
+  final bool startHosting;
+  @override
+  State<MbApp> createState() => _MbAppState();
+}
+
+class _MbAppState extends State<MbApp> {
+  void _toggleLang() => setState(() => gArabic = !gArabic);
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'MB لإطلاق النار',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: kBg,
+        useMaterial3: true,
+        colorScheme: const ColorScheme.dark(primary: kGreen, surface: kCard),
+      ),
+      home: widget.startHosting
+          ? HostScreen(rebuild: () => setState(() {}))
+          : HomeScreen(onToggleLang: _toggleLang, rebuild: () => setState(() {})),
+    );
+  }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, required this.onToggleLang, required this.rebuild});
+  final VoidCallback onToggleLang;
+  final VoidCallback rebuild;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = gArabic;
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const MbLogo(size: 44),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr('MB لإطلاق النار', 'MB Shooting'),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onToggleLang,
+                      child: Text(rtl ? 'EN' : 'ع',
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white70)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('لعبة تصويب جماعية على شبكة واحدة — بدون إنترنت', 'Local network arena shooter — no internet'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12.5),
+                ),
+                const Spacer(),
+                _BigButton(
+                  icon: Icons.wifi_tethering,
+                  title: tr('استضافة غرفة', 'Host a room'),
+                  subtitle: tr('هاتفك يصبح السيرفر ويظهر رمز QR', 'Your phone becomes the server and shows a QR'),
+                  color: kGreen,
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => HostScreen(rebuild: rebuild),
+                    ));
+                    rebuild();
+                  },
+                ),
+                const SizedBox(height: 12),
+                _BigButton(
+                  icon: Icons.login,
+                  title: tr('الانضمام لغرفة', 'Join a room'),
+                  subtitle: tr('اكتب عنوان المضيف أو امسح رمز QR', 'Type the host address or scan the QR'),
+                  color: const Color(0xFF3F8CFF),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => JoinScreen(rebuild: rebuild),
+                    ));
+                    rebuild();
+                  },
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  ),
+                  child: Text(tr('عن التطبيق', 'About'),
+                      style: const TextStyle(color: Colors.white60, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BigButton extends StatelessWidget {
+  const _BigButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        decoration: BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kLine),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: color, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.white24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class MbLogo extends StatelessWidget {
+  const MbLogo({super.key, this.size = 40});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.3),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF38D68B), Color(0xFF127A4B)],
+        ),
+      ),
+      child: Center(
+        child: Text('MB',
+            style: TextStyle(
+                color: const Color(0xFF04120C),
+                fontWeight: FontWeight.w900,
+                fontSize: size * 0.38,
+                letterSpacing: 0.5)),
+      ),
+    );
+  }
+}
+
+/// Finds a LAN IPv4 address, preferring Wi-Fi / hotspot interfaces.
+Future<String?> lanIp() async {
+  try {
+    final ifaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLinkLocal: false);
+    String? best;
+    int bestScore = -1;
+    for (final i in ifaces) {
+      for (final a in i.addresses) {
+        final ip = a.address;
+        if (ip.startsWith('127.')) continue;
+        var score = 1;
+        final n = i.name.toLowerCase();
+        if (n.startsWith('wlan') || n.startsWith('ap') || n.startsWith('swlan') || n.contains('wifi')) {
+          score = 3;
+        } else if (ip.startsWith('192.168.')) {
+          score = 2;
+        }
+        if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) score += 1;
+        if (score > bestScore) { bestScore = score; best = ip; }
+      }
+    }
+    return best;
+  } catch (_) {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ HOST
+class HostScreen extends StatefulWidget {
+  const HostScreen({super.key, required this.rebuild});
+  final VoidCallback rebuild;
+  @override
+  State<HostScreen> createState() => _HostScreenState();
+}
+
+class _HostScreenState extends State<HostScreen> {
+  ArenaServer? _server;
+  int? _port;
+  String? _ip;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      final server = ArenaServer(
+        loadAsset: (name) async {
+          final data = await rootBundle.load('assets/web/$name');
+          return data.buffer.asUint8List();
+        },
+        port: 8080,
+      );
+      final p = await server.start();
+      final ip = await lanIp();
+      if (!mounted) return;
+      setState(() {
+        _server = server;
+        _port = p;
+        _ip = ip;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  void dispose() {
+    _server?.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = gArabic;
+    final url = _ip == null ? null : 'http://$_ip:$_port/';
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: kBg,
+          title: Text(tr('استضافة غرفة', 'Host a room')),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_error != null)
+                  _CardBox(
+                    child: Text(tr('تعذر تشغيل السيرفر: $_error', 'Could not start the server: $_error'),
+                        style: const TextStyle(color: Color(0xFFFF9AA8))),
+                  )
+                else if (url == null)
+                  _CardBox(
+                    child: Column(
+                      children: [
+                        const CircularProgressIndicator(color: kGreen),
+                        const SizedBox(height: 12),
+                        Text(tr('جارٍ تشغيل السيرفر…', 'Starting the server…')),
+                      ],
+                    ),
+                  )
+                else ...[
+                  _CardBox(
+                    child: Column(
+                      children: [
+                        Text(tr('اللاعبون ينضمون عبر', 'Friends join at'),
+                            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                        const SizedBox(height: 6),
+                        SelectableText(url,
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(
+                                fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF4BE0A0))),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                          child: QrImageView(
+                            data: url,
+                            version: QrVersions.auto,
+                            size: 180,
+                            backgroundColor: Colors.white,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          tr('امسح الرمز من هاتف صديق، أو اكتب العنوان في شاشة الانضمام',
+                              'Scan this from a friend\'s phone, or type the address on the Join screen'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: kGreen,
+                      foregroundColor: const Color(0xFF04120C),
+                      minimumSize: const Size.fromHeight(54),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => GameScreen(url: url),
+                    )),
+                    child: Text(tr('افتح اللعبة', 'Open the game'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('ابقَ على هذه الشاشة إذا أردت أن يرى أصدقاؤك العنوان.',
+                        'Keep this screen open if friends still need the address.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11, color: Colors.white38),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardBox extends StatelessWidget {
+  const _CardBox({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
+      child: child,
+    );
+  }
+}
+
+// ------------------------------------------------------------------ JOIN
+class JoinScreen extends StatefulWidget {
+  const JoinScreen({super.key, required this.rebuild});
+  final VoidCallback rebuild;
+  @override
+  State<JoinScreen> createState() => _JoinScreenState();
+}
+
+class _JoinScreenState extends State<JoinScreen> {
+  final TextEditingController _ctrl = TextEditingController(text: lastAddress);
+  bool _busy = false;
+  String? _error;
+
+  static String lastAddress = '';
+
+  Future<void> _connect() async {
+    var raw = _ctrl.text.trim();
+    if (raw.isEmpty) return;
+    if (!raw.startsWith('http')) raw = 'http://$raw';
+    if (!raw.endsWith('/')) raw = '$raw/';
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.host.isEmpty) {
+      setState(() => _error = tr('عنوان غير صحيح', 'Invalid address'));
+      return;
+    }
+    setState(() { _busy = true; _error = null; });
+    // confirm the host is reachable before opening the game view
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+      final req = await client.getUrl(uri.replace(path: '/ping'));
+      final res = await req.close().timeout(const Duration(seconds: 6));
+      final body = await res.transform(const SystemEncoding().decoder).join();
+      client.close(force: true);
+      if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
+      if (body.trim() != 'ok') throw Exception('not an arena host');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = tr('لم أجد المضيف على هذا العنوان. تأكد أن الهاتفين على نفس الشبكة وأن الاستضافة مفتوحة.',
+            'No host answered at that address. Check both phones are on the same network and hosting is on.');
+      });
+      return;
+    }
+    lastAddress = raw;
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(url: raw)));
+    widget.rebuild();
+  }
+
+  Future<void> _scan() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const ScanScreen()),
+    );
+    if (result != null && result.isNotEmpty) {
+      var r = result.trim();
+      if (r.startsWith('http')) {
+        final u = Uri.tryParse(r);
+        if (u != null) r = '${u.host}${u.hasPort ? ':${u.port}' : ''}';
+      }
+      _ctrl.text = r;
+      await _connect();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = gArabic;
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: kBg,
+          title: Text(tr('الانضمام لغرفة', 'Join a room')),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CardBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(tr('عنوان المضيف', 'Host address'),
+                          style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _ctrl,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.url,
+                        decoration: InputDecoration(
+                          hintText: '192.168.1.5:8080',
+                          filled: true,
+                          fillColor: const Color(0xFF0B131C),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: kLine),
+                          ),
+                        ),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          side: const BorderSide(color: kLine),
+                          foregroundColor: Colors.white70,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: _busy ? null : _scan,
+                        icon: const Icon(Icons.qr_code_scanner, size: 20),
+                        label: Text(tr('امسح رمز QR من هاتف المضيف', 'Scan the host QR code')),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: const TextStyle(color: Color(0xFFFF9AA8), fontSize: 12.5)),
+                ],
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF3F8CFF),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _busy ? null : _connect,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(tr('اتصال', 'Connect'),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  tr('تأكد أن الهاتفين على نفس شبكة الواي فاي أو على نقطة اتصال واحدة.',
+                      'Both phones must be on the same Wi-Fi or the same hotspot.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11.5, color: Colors.white38),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ GAME
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.url});
+  final String url;
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  InAppWebViewController? _web;
+
+  @override
+  Widget build(BuildContext context) {
+    final isHostPage = widget.url.contains('127.0.0.1') || widget.url.contains('localhost');
+    final src = isHostPage
+        ? '${widget.url}${widget.url.contains('?') ? '&' : '?'}host=1&ip=${Uri.encodeComponent(Uri.parse(widget.url).host)}&port=${Uri.parse(widget.url).port}'
+        : widget.url;
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) async {
+        if (didPop) return;
+        final canBack = await _web?.canGoBack() ?? false;
+        if (canBack) {
+          await _web?.goBack();
+        } else if (mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: kBg,
+        body: SafeArea(
+          child: InAppWebView(
+            initialUrlRequest: URLRequest(url: WebUri(src)),
+            initialSettings: InAppWebViewSettings(
+              javaScriptEnabled: true,
+              domStorageEnabled: true,
+              mediaPlaybackRequiresUserGesture: false,
+              supportZoom: false,
+              builtInZoomControls: false,
+              displayZoomControls: false,
+              overScrollMode: OverScrollMode.NEVER,
+              disableVerticalScroll: true,
+              disableHorizontalScroll: true,
+              transparentBackground: true,
+              useHybridComposition: true,
+              allowFileAccess: false,
+              allowContentAccess: false,
+            ),
+            onWebViewCreated: (c) => _web = c,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ ABOUT
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = gArabic;
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: kBg,
+          title: Text(tr('عن التطبيق', 'About')),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const MbLogo(size: 84),
+                  const SizedBox(height: 16),
+                  Text(tr('MB لإطلاق النار', 'MB Shooting'),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text(tr('لعبة ساحة تصويب جماعية على الشبكة المحلية',
+                      'Local-network arena shooter for 1v1 and 2v2'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.white54)),
+                  const SizedBox(height: 22),
+                  _CardBox(
+                    child: Column(
+                      children: [
+                        _InfoRow(label: tr('المطور', 'Developer'), value: 'محمد بدر'),
+                        const Divider(color: kLine, height: 20),
+                        _InfoRow(label: tr('للتواصل', 'Contact'), value: '01040982518', ltr: true),
+                        const Divider(color: kLine, height: 20),
+                        _InfoRow(label: tr('الإصدار', 'Version'), value: '1.0.0', ltr: true),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    tr('تعمل اللعبة على شبكة محلية فقط: لا حسابات ولا إنترنت ولا سيرفرات خارجية.',
+                        'Runs on the local network only: no accounts, no internet, no external servers.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11.5, color: Colors.white38),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value, this.ltr = false});
+  final String label;
+  final String value;
+  final bool ltr;
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 13)),
+        const Spacer(),
+        Text(value,
+            textDirection: ltr ? TextDirection.ltr : null,
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+      ],
+    );
+  }
+}
