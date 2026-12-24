@@ -668,6 +668,25 @@ class _GameScreenState extends State<GameScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
+  // The WebView must be created only after the phone is actually sideways: if it
+  // is built while the window is still portrait it keeps that 320-wide viewport
+  // for the rest of the match, and the lobby renders squeezed into a strip.
+  bool _landscape = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.of(context).size;
+    final land = size.width > size.height;
+    if (land && !_landscape) {
+      setState(() => _landscape = true);
+    } else if (!land) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_landscape) setState(() {});
+      });
+    }
+  }
+
   @override
   void dispose() {
     // leaving the match puts the phone back the way it was
@@ -691,7 +710,9 @@ class _GameScreenState extends State<GameScreen> {
       child: Scaffold(
         backgroundColor: kBg,
         body: SafeArea(
-          child: InAppWebView(
+          child: !_landscape
+              ? const Center(child: CircularProgressIndicator(color: kGreen))
+              : InAppWebView(
             initialUrlRequest: URLRequest(url: WebUri(src)),
             initialSettings: InAppWebViewSettings(
               javaScriptEnabled: true,
@@ -707,6 +728,8 @@ class _GameScreenState extends State<GameScreen> {
               useHybridComposition: true,
               allowFileAccess: false,
               allowContentAccess: false,
+              cacheEnabled: false,
+              clearCache: true,
             ),
             onWebViewCreated: (c) => _web = c,
           ),

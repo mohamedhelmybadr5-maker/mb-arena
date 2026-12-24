@@ -218,6 +218,9 @@ class ArenaServer {
       }
       final ext = name.contains('.') ? name.split('.').last : 'html';
       res.headers.set('Content-Type', _mime[ext] ?? 'application/octet-stream');
+      // the page is served from the app itself, so a cached copy can only ever be
+      // stale after an update: never let the WebView keep one
+      res.headers.set('Cache-Control', 'no-store, must-revalidate');
       res.add(bytes);
       await res.close();
     } catch (e) {
