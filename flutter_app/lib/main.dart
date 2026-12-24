@@ -381,7 +381,9 @@ class _HostScreenState extends State<HostScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => GameScreen(url: url),
+                      // the host page gets the LAN address so the in-game lobby
+                      // shows the address friends must type, not 127.0.0.1
+                      builder: (_) => GameScreen(url: '$url?host=1&ip=$_ip&port=$_port'),
                     )),
                     child: Text(tr('افتح اللعبة', 'Open the game'),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
@@ -591,10 +593,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isHostPage = widget.url.contains('127.0.0.1') || widget.url.contains('localhost');
-    final src = isHostPage
-        ? '${widget.url}${widget.url.contains('?') ? '&' : '?'}host=1&ip=${Uri.encodeComponent(Uri.parse(widget.url).host)}&port=${Uri.parse(widget.url).port}'
-        : widget.url;
+    final src = widget.url;
     return PopScope(
       canPop: false,
       onPopInvoked: (didPop) async {
