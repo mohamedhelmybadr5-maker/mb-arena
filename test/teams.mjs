@@ -81,23 +81,27 @@ function guest(name, look) {
   check('everyone alive and in the match', alive === 4, 'alive=' + alive);
   await A.shot(OUT + '/11-in-game-2v2.png');
 
-  // host fires down the clearest lane (a shot into a wall dies the same tick);
-  // a bullet in the state proves the relay carries combat in 2v2 too
+  // host fires by pressing the real fire button, the way a thumb does, aimed at
+  // the nearest enemy; a bullet in the state proves the relay carries combat in 2v2
   const aimInfo = await A.eval(`(()=>{const a=window.__arena;const m=a.state.players.find(p=>p.id===a.myId);const ws=a.walls;
     const clear=(ang)=>{for(let d=40;d<420;d+=10){const x=m.x+Math.cos(ang)*d,y=m.y+Math.sin(ang)*d;
       if(ws.some(w=>x>w.x&&x<w.x+w.w&&y>w.y&&y<w.y+w.h))return d;}return 420;};
     let best=0,bd=0;for(let i=0;i<16;i++){const ang=i*Math.PI/8;const d=clear(ang);if(d>bd){bd=d;best=ang;}}
-    a.setInput({aim:best,fire:true});return {best:Math.round(best*57),bd:Math.round(bd)};})()`);
+    a.aimAt(m.x+Math.cos(best)*300,m.y+Math.sin(best)*300);
+    const b=document.getElementById('fireBtn').getBoundingClientRect();
+    return {x:Math.round(b.left+b.width/2),y:Math.round(b.top+b.height/2),aim:Math.round(a.input.aim*57),clear:Math.round(bd),pos:Math.round(m.x)+','+Math.round(m.y)};})()`);
+  await A.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: aimInfo.x, y: aimInfo.y, button: 'left', clickCount: 1 });
   let bullets = 0, diag = {};
   for (let i = 0; i < 20; i++) {
-    diag = await A.eval(`({b:(window.__arena.state.bullets||[]).length,f:window.__arena.input.fire,ph:window.__arena.state.phase,me:(window.__arena.state.players.find(p=>p.id===window.__arena.myId)||{}).alive})`);
+    diag = await A.eval(`({b:(window.__arena.state.bullets||[]).length,f:window.__arena.input.fire,a:Math.round(window.__arena.input.aim*57),ph:window.__arena.state.phase,me:(window.__arena.state.players.find(p=>p.id===window.__arena.myId)||{}).alive})`);
     bullets = diag.b;
+    if (i === 3) { const s = await (await fetch('http://127.0.0.1:' + PORT + '/stats')).json(); log('server stats ' + JSON.stringify(s)); }
     if (bullets > 0) break;
     await sleep(100);
   }
+  await A.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: aimInfo.x, y: aimInfo.y, button: 'left', clickCount: 1 });
   log('fire diag ' + JSON.stringify(diag));
-  await A.eval('window.__arena.setInput({fire:false});1');
-  check('shooting works in 2v2', bullets > 0, 'bullets=' + bullets + ' aim=' + aimInfo.best + 'deg clear=' + aimInfo.bd + 'px ' + JSON.stringify(diag));
+  check('shooting works in 2v2', bullets > 0, 'bullets=' + bullets + ' aim=' + aimInfo.aim + 'deg clear=' + aimInfo.clear + ' from ' + aimInfo.pos + ' ' + JSON.stringify(diag));
   check('no JS exceptions', (await A.eval('1')) && true);
 
   g2.ws.close(); g3.ws.close(); g4.ws.close(); g5.ws.close();

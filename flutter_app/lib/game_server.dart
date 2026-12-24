@@ -39,6 +39,8 @@ const List<List<double>> kSpawns = [
   [70, 170], [70, 390], [1030, 170], [1030, 390],
 ];
 
+int _shots = 0;
+
 class _Player {
   _Player(this.id, this.ws, this.team);
   final String id;
@@ -194,6 +196,11 @@ class ArenaServer {
           'round': roundNo,
           'roundWins': roundWins,
           'names': _players.values.map((p) => p.name).toList(),
+          'bullets': _bullets.length,
+          'shots': _shots,
+          'firing': _players.values.where((p) => p.fire).length,
+          'fireFlags': _players.values.map((p) => p.fire ? 1 : 0).toList(),
+          'hold': holdLeft > 0 ? holdLeft : 0,
         }));
         await res.close();
         return;
@@ -476,6 +483,7 @@ class ArenaServer {
         _move(p, nx * kSpeed * dt, ny * kSpeed * dt);
       }
       if (p.fire && t >= p.nextShot) {
+        _shots++;
         p.nextShot = t + kFireDelay;
         _bullets.add(_Bullet(
           p.x + math.cos(p.aim) * (kRadius + 8),
@@ -492,7 +500,7 @@ class ArenaServer {
       if (b.life <= 0) { _bullets.removeAt(i); continue; }
       b.x += math.cos(b.a) * kBulletSpeed * dt;
       b.y += math.sin(b.a) * kBulletSpeed * dt;
-      if (_hitsWall(b.x, b.y)) { _bullets.removeAt(i); continue; }
+      if (_hitsWallPoint(b.x, b.y, 2)) { _bullets.removeAt(i); continue; }
       _Player? victim;
       for (final p in _players.values) {
         if (!p.alive || p.team == b.team) continue;
@@ -534,6 +542,20 @@ class ArenaServer {
   void _move(_Player p, double dx, double dy) {
     if (!_hitsWall(p.x + dx, p.y)) p.x += dx;
     if (!_hitsWall(p.x, p.y + dy)) p.y += dy;
+  }
+
+  // Bullets are points, not bodies: testing them against walls inflated by the
+  // player radius killed every shot fired within 30px of cover, including shots
+  // that spawned next to the wall the player was standing against.
+  bool _hitsWallPoint(double x, double y, double pad) {
+    for (final w in kWalls) {
+      final wx = w['x']!.toDouble(), wy = w['y']!.toDouble();
+      final ww = w['w']!.toDouble(), wh = w['h']!.toDouble();
+      if (x + pad > wx && x - pad < wx + ww && y + pad > wy && y - pad < wy + wh) {
+        return true;
+      }
+    }
+    return false;
   }
 
   bool _hitsWall(double x, double y) {

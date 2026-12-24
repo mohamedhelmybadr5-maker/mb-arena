@@ -432,7 +432,7 @@ function onState() {
       pred.active = false; particles.length = 0;
       if (!window.__hintShown && state.roundNo <= 1) {
         window.__hintShown = true;
-        showToast(t('controls'), 6000);
+        showCtrlHint();
       }
     }
     if (ph === 'roundEnd' || ph === 'matchEnd') { input.fire = false; input.mx = 0; input.my = 0; }
@@ -856,20 +856,24 @@ function draw() {
     });
 
 
-    // name plate
+    // name plate, flipped under the fighter when there is no room above
+    // (a player pinned against the top wall must never have their name or bar
+    // clipped by the edge of the screen)
+    const flip = (y - PR - 44) < 4;
+    const plateTop = flip ? (y + PR + 26) : (y - PR - 44);
     ctx.font = '800 13px -apple-system,Roboto,sans-serif';
     ctx.textAlign = 'center';
     const label = p.name;
     const tw = ctx.measureText(label).width;
     ctx.fillStyle = 'rgba(6,10,16,0.62)';
-    roundRect(ctx, x - tw / 2 - 6, y - PR - 44, tw + 12, 18, 6);
+    roundRect(ctx, x - tw / 2 - 6, plateTop, tw + 12, 18, 6);
     ctx.fill();
     ctx.fillStyle = mine ? '#ffffff' : '#d6e6f5';
-    ctx.fillText(label, x, y - PR - 30);
+    ctx.fillText(label, x, plateTop + 14);
 
     // health bar
     const bw = 58, bh = 7;
-    const bx = x - bw / 2, by = y - PR - 22;
+    const bx = x - bw / 2, by = flip ? (plateTop + 22) : (y - PR - 22);
     ctx.fillStyle = 'rgba(4,8,12,0.75)';
     roundRect(ctx, bx - 1, by - 1, bw + 2, bh + 2, 4); ctx.fill();
     const hp = Math.max(0, Math.min(100, p.hp)) / 100;
@@ -886,6 +890,22 @@ function fmtTime(sec) {
   sec = Math.max(0, Math.ceil(sec));
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
+let ctrlHintTimer = 0;
+function showCtrlHint() {
+  const el = $('ctrlHint');
+  if (!el) return;
+  el.textContent = t('controls');
+  el.style.opacity = '1';
+  clearTimeout(ctrlHintTimer);
+  ctrlHintTimer = setTimeout(hideCtrlHint, 5200);
+}
+function hideCtrlHint() {
+  const el = $('ctrlHint');
+  if (el) el.style.opacity = '0';
+  clearTimeout(ctrlHintTimer);
+}
+window.addEventListener('pointerdown', hideCtrlHint, { passive: true });
+
 function showToast(s, ms) {
   const el = $('killMsg');
   el.textContent = s;

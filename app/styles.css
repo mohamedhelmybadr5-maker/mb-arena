@@ -84,6 +84,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
   text-align:center;font-size:12px;font-weight:700;color:#ffe6a6;opacity:0;transition:opacity .35s;
   background:rgba(6,10,16,.66);border:1px solid rgba(120,160,200,.25);border-radius:999px;
   padding:6px 14px;line-height:1.35}
+.ctrlhint{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:68%;
+  text-align:center;font-size:12px;font-weight:700;line-height:1.35;color:#dfeaf5;opacity:0;
+  transition:opacity .5s;background:rgba(6,10,16,.62);border:1px solid rgba(120,160,200,.22);
+  border-radius:12px;padding:5px 12px;pointer-events:none}
 .banner{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:26px;font-weight:900;
   color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .restitle{font-size:24px;font-weight:900}
@@ -131,6 +135,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
   .firebtn{width:86px;height:86px;right:20px;bottom:14px}
   .hudtop{top:6px}
   .killmsg{bottom:88px;font-size:12px;max-width:60%}
+  .ctrlhint{top:52px;font-size:11px;max-width:56%}
   .banner{top:30%;font-size:30px}
   .dead{font-size:22px}
 }
