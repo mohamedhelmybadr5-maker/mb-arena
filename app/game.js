@@ -297,7 +297,16 @@ let toastTimer = 0;
 
 /* ============================== network ============================== */
 function sendSize() {
-  try { send({ t: 'size', w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 }); } catch (e) {}
+  try {
+    const f = document.getElementById('lobbyFooter');
+    const r = f ? f.getBoundingClientRect() : null;
+    send({
+      t: 'size', w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1,
+      land: window.matchMedia('(orientation: landscape)').matches ? 1 : 0,
+      ft: r ? Math.round(r.top) : -1, fb: r ? Math.round(r.bottom) : -1,
+      fd: f ? getComputedStyle(f).flexDirection : '?',
+    });
+  } catch (e) {}
 }
 window.addEventListener('resize', () => { resize(); sendSize(); });
 
