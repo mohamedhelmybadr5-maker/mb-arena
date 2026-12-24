@@ -98,3 +98,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
   .lbl{font-size:11px}
   .credit{display:none}
 }
+
+/* ---------- lobby layout: the actions never scroll out of reach ---------- */
+#lobby{overflow:hidden}
+#lobbyScroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;gap:6px;padding-inline-end:1px}
+#lobbyFooter{flex:0 0 auto;display:flex;flex-direction:column;gap:5px}
+#lobbyFooter .card{padding:6px 9px}
+#lobbyFooter #readyBtn{margin-top:1px}
+.credit{display:none}

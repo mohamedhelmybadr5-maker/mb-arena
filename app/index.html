@@ -23,39 +23,40 @@
       <div class="hint" data-i="joinHint">Same Wi-Fi or hotspot</div>
     </div>
 
-    <div class="card">
-      <div class="row between">
-        <div class="lbl" data-i="players">Players</div>
-        <div id="playerCount" class="count">0/4</div>
+    <div id="lobbyScroll">
+      <div class="card">
+        <div class="row between">
+          <div class="lbl" data-i="players">Players</div>
+          <div id="playerCount" class="count">0/4</div>
+        </div>
+        <div id="playerList" class="players"></div>
       </div>
-      <div id="playerList" class="players"></div>
+
+      <div class="card">
+        <div class="lbl" data-i="yourName">Your name</div>
+      <input id="nameInput" class="input" maxlength="12" autocomplete="off" />
+        <div class="lbl" data-i="look">Character</div>
+        <div id="lookGrid" class="looks"></div>
+        <div class="lbl" data-i="team">Team</div>
+        <div class="row">
+          <button id="teamBlue" class="teamBtn blue" data-i="blue">Blue</button>
+          <button id="teamRed" class="teamBtn red" data-i="red">Red</button>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="lbl" data-i="yourName">Your name</div>
-      <input id="nameInput" class="input" maxlength="12" autocomplete="off" />
-      <div class="lbl" data-i="look">Character</div>
-      <div id="lookGrid" class="looks"></div>
-      <div class="lbl" data-i="team">Team</div>
-      <div class="row">
-        <button id="teamBlue" class="teamBtn blue" data-i="blue">Blue</button>
-        <button id="teamRed" class="teamBtn red" data-i="red">Red</button>
+    <div id="lobbyFooter">
+      <div id="hostBox" class="card hidden">
+        <div class="row">
+          <button id="mode1" class="modeBtn">1v1</button>
+          <button id="mode2" class="modeBtn">2v2</button>
+        </div>
+        <div id="startHint" class="hint"></div>
       </div>
       <button id="readyBtn" class="btn primary wide" data-i="ready">Ready</button>
+      <button id="startBtn" class="btn go wide hidden" data-i="start">Start match</button>
+      <div id="lobbyMsg" class="msg"></div>
     </div>
-
-    <div id="hostBox" class="card hidden">
-      <div class="lbl" data-i="mode">Mode</div>
-      <div class="row">
-        <button id="mode1" class="modeBtn">1v1</button>
-        <button id="mode2" class="modeBtn">2v2</button>
-      </div>
-      <button id="startBtn" class="btn go wide" data-i="start">Start match</button>
-      <div id="startHint" class="hint"></div>
-    </div>
-
-    <div id="lobbyMsg" class="msg"></div>
-    <div class="credit">MB · محمد بدر · 01040982518</div>
   </div>
 
   <!-- ================= HUD ================= -->

@@ -281,6 +281,7 @@ function renderLobby(force) {
   $('joinBox').classList.toggle('hidden', !isHost);
   $('joinUrl').textContent = 'http://' + hostIp + (hostPort ? ':' + hostPort : '');
   $('hostBox').classList.toggle('hidden', !isHost);
+  $('startBtn').classList.toggle('hidden', !isHost);
   $('readyBtn').textContent = myReady ? t('notReady') : t('ready');
   $('readyBtn').classList.toggle('off', false);
   $('teamBlue').classList.toggle('sel', myTeam === 0);
