@@ -4,7 +4,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
   user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hidden{display:none!important}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:7px;padding:8px;
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:7px;
   overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:radial-gradient(120% 80% at 50% 0%,#16202c 0%,#0a0e14 70%)}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 4px}
@@ -15,19 +15,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 .brandtxt{font-weight:800;font-size:17px;letter-spacing:2px}
 .chip{background:#1b2734;border:1px solid #2b3a4b;color:#cfe0f0;border-radius:999px;
   padding:7px 14px;font-size:13px;font-weight:700}
-.card{background:#111a24;border:1px solid #1e2b39;border-radius:14px;padding:8px 11px;
-  display:flex;flex-direction:column;gap:6px}
+.card{background:#111a24;border:1px solid #1e2b39;border-radius:14px;padding:7px 10px;
+  display:flex;flex-direction:column;gap:5px}
 .card.center{text-align:center;align-items:stretch;margin:auto;max-width:460px;width:100%}
 .lbl{font-size:12px;color:#8fa6bd;font-weight:700;letter-spacing:.3px}
 .hint{font-size:11px;color:#7d90a5;line-height:1.5}
 .row{display:flex;gap:8px}
 .row.between{justify-content:space-between;align-items:center}
 .joinbox{align-items:center;text-align:center;background:linear-gradient(160deg,#132330,#0f1922)}
-.url{font-size:17px;font-weight:800;color:#4be0a0;letter-spacing:.5px;direction:ltr;
+.url{font-size:16px;font-weight:800;color:#4be0a0;letter-spacing:.5px;direction:ltr;
   font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .count{font-size:12px;color:#9fb3c8;font-weight:700}
 .players{display:flex;flex-direction:column;gap:6px;min-height:34px}
-.prow{display:flex;align-items:center;gap:8px;background:#0d1620;border-radius:10px;padding:6px 8px}
+.prow{display:flex;align-items:center;gap:8px;background:#0d1620;border-radius:10px;padding:5px 7px}
 .prow.empty{opacity:.45}
 .prow .avatar{width:26px;height:26px;flex:0 0 26px}
 .prow .pname{flex:1;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -38,10 +38,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 .tag.b{background:#12294a;color:#6fb2ff}
 .tag.r{background:#3a1620;color:#ff7d90}
 .input{background:#0b131c;border:1px solid #24313f;border-radius:10px;color:#e9f0f8;
-  padding:10px 12px;font-size:15px;font-weight:600;width:100%;font-family:inherit}
+  padding:8px 11px;font-size:15px;font-weight:600;width:100%;font-family:inherit}
 .input:focus{outline:none;border-color:#2ec27e}
-.looks{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.lookcell{background:#0b131c;border:2px solid #1e2b39;border-radius:10px;padding:2px;
+.looks{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.lookcell{background:#0b131c;border:2px solid #1e2b39;border-radius:10px;padding:1px;
   display:flex;align-items:center;justify-content:center;aspect-ratio:1}
 .lookcell.sel{border-color:#2ec27e;background:#10241c}
 .lookcell canvas{width:100%;height:100%;display:block}
@@ -50,7 +50,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 .teamBtn.blue.sel{border-color:#3f8cff;background:#12294a;color:#9cc7ff}
 .teamBtn.red.sel{border-color:#ff5f74;background:#3a1620;color:#ffb3bd}
 .modeBtn.sel{border-color:#2ec27e;background:#10241c;color:#7ff0bd}
-.btn{border:none;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:800;
+.btn{border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:800;
   font-family:inherit;color:#04120c;background:#2ec27e}
 .btn.primary{background:linear-gradient(145deg,#38d68b,#1fa968)}
 .btn.go{background:linear-gradient(145deg,#ffcc4d,#f5a623);color:#2a1c00}
@@ -90,3 +90,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 .rrow .rn{flex:1;text-align:start;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rrow .rk{font-weight:900;color:#4be0a0;direction:ltr}
 .rrow .rd{font-weight:800;color:#ff9aa8;direction:ltr}
+
+/* short screens: drop the secondary hint so the controls stay reachable */
+@media (max-height:700px){
+  #joinBox .hint{display:none}
+  .card{padding:6px 9px}
+  .lbl{font-size:11px}
+  .credit{display:none}
+}
