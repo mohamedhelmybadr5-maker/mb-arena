@@ -50,7 +50,7 @@ jobs:
           (res / 'strings.xml').write_text(
               '<?xml version="1.0" encoding="utf-8"?>\n'
               '<resources>\n'
-              '    <string name="app_name">MB لإطلاق النار</string>\n'
+              '    <string name="app_name">Multi-fight</string>\n'
               '</resources>\n', encoding='utf-8')
 
           m = pathlib.Path('android/app/src/main/AndroidManifest.xml')

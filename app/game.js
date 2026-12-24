@@ -20,6 +20,7 @@ const STR = {
     full: 'Room is full (4 players)', killed: 'You were eliminated', respawn: 'Back in {s}',
     health: 'HP', roundOver: 'Round over', nextRound: 'Next round in {s}',
     kills: 'Kills', deaths: 'Deaths', waitPlayers: 'Waiting for players to join',
+    controls: 'Drag the left side to move, drag the right side to aim and fire',
     roundN: 'Round {n}', roundWins: 'Wins {a}–{b}', timeLeft: '{m}:{s}', youWon: 'You win!', youLost: 'You lose',
     drawRound: 'Round drawn', noOne: 'nobody', hitBy: 'Eliminated by {n}', elim: 'You eliminated {n}'
   },
@@ -35,6 +36,7 @@ const STR = {
     full: 'الغرفة ممتلئة (٤ لاعبين)', killed: 'تم القضاء عليك', respawn: 'عودة خلال {s}',
     health: 'الصحة', roundOver: 'انتهت الجولة', nextRound: 'الجولة التالية خلال {s}',
     kills: 'قتل', deaths: 'موت', waitPlayers: 'بانتظار انضمام اللاعبين',
+    controls: 'اسحب يسار الشاشة للحركة، ويمينها للتصويب والإطلاق',
     roundN: 'الجولة {n}', roundWins: 'الجولات {a}–{b}', timeLeft: '{m}:{s}', youWon: 'فزت!', youLost: 'خسرت',
     drawRound: 'جولة متعادلة', noOne: 'لا أحد', hitBy: 'قضى عليك {n}', elim: 'قضيت على {n}'
   }
@@ -307,7 +309,13 @@ function onState() {
   if (ph === 'lobby') { renderLobby(false); }
   if (ph === 'matchEnd' && prevPhase !== 'matchEnd') renderResult();
   if (ph !== prevPhase) {
-    if (ph === 'playing') { pred.active = false; particles.length = 0; }
+    if (ph === 'playing') {
+      pred.active = false; particles.length = 0;
+      if (!window.__hintShown && state.roundNo <= 1) {
+        window.__hintShown = true;
+        showToast(t('controls'), 6000);
+      }
+    }
     if (ph === 'roundEnd' || ph === 'matchEnd') { input.fire = false; input.mx = 0; input.my = 0; }
     prevPhase = ph;
   }
@@ -620,11 +628,11 @@ function fmtTime(sec) {
   sec = Math.max(0, Math.ceil(sec));
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
-function showToast(s) {
+function showToast(s, ms) {
   const el = $('killMsg');
   el.textContent = s;
   el.style.opacity = '1';
-  toastTimer = performance.now() + 2200;
+  toastTimer = performance.now() + (ms || 2200);
 }
 function updateHud() {
   if (!state) return;

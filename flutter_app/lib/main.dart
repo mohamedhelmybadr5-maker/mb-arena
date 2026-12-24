@@ -46,7 +46,7 @@ class _MbAppState extends State<MbApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'MB لإطلاق النار',
+      title: 'Multi-fight',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -84,7 +84,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        tr('MB لإطلاق النار', 'MB Shooting'),
+                        'Multi-fight',
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -659,8 +659,11 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   const MbLogo(size: 84),
                   const SizedBox(height: 16),
+                  const Text('Multi-fight',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 2),
                   Text(tr('MB لإطلاق النار', 'MB Shooting'),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      style: const TextStyle(fontSize: 12, color: Colors.white38)),
                   const SizedBox(height: 6),
                   Text(tr('لعبة ساحة تصويب جماعية على الشبكة المحلية',
                       'Local-network arena shooter for 1v1 and 2v2'),
