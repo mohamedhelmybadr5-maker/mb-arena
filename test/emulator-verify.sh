@@ -128,8 +128,9 @@ echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
 # one of the taps above can land in the name field and raise the keyboard, which
-# would cover the buttons; dismiss it and take a clean landscape lobby shot
-adb shell input keyevent KEYCODE_BACK
+# would cover the buttons. ESC dismisses the keyboard without leaving the match
+# (BACK now leaves the match on purpose, so it must not be used here).
+adb shell input keyevent KEYCODE_ESCAPE
 sleep 2
 adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
 adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
