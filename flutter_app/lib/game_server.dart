@@ -7,11 +7,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-const int kWorldW = 1400;
-const int kWorldH = 720;
+const int kWorldW = 1100;
+const int kWorldH = 560;
 const int kMaxPlayers = 4;
 const double kSpeed = 200;
-const double kRadius = 18;
+const double kRadius = 30;
 const double kBulletSpeed = 780;
 const double kFireDelay = 0.155;
 const int kDamage = 14;
@@ -22,21 +22,21 @@ const double kHold = 5;
 const int kWinsNeeded = 2;
 
 const List<Map<String, num>> kWalls = [
-  {'x': 0, 'y': 0, 'w': 1400, 'h': 16},
-  {'x': 0, 'y': 704, 'w': 1400, 'h': 16},
-  {'x': 0, 'y': 0, 'w': 16, 'h': 720},
-  {'x': 1384, 'y': 0, 'w': 16, 'h': 720},
-  {'x': 640, 'y': 300, 'w': 120, 'h': 120},
-  {'x': 420, 'y': 110, 'w': 40, 'h': 150},
-  {'x': 420, 'y': 460, 'w': 40, 'h': 150},
-  {'x': 940, 'y': 110, 'w': 40, 'h': 150},
-  {'x': 940, 'y': 460, 'w': 40, 'h': 150},
-  {'x': 620, 'y': 110, 'w': 160, 'h': 40},
-  {'x': 620, 'y': 570, 'w': 160, 'h': 40},
+  {'x': 0, 'y': 0, 'w': 1100, 'h': 16},
+  {'x': 0, 'y': 544, 'w': 1100, 'h': 16},
+  {'x': 0, 'y': 0, 'w': 16, 'h': 560},
+  {'x': 1084, 'y': 0, 'w': 16, 'h': 560},
+  {'x': 505, 'y': 235, 'w': 90, 'h': 90},
+  {'x': 330, 'y': 90, 'w': 32, 'h': 120},
+  {'x': 330, 'y': 350, 'w': 32, 'h': 120},
+  {'x': 738, 'y': 90, 'w': 32, 'h': 120},
+  {'x': 738, 'y': 350, 'w': 32, 'h': 120},
+  {'x': 470, 'y': 90, 'w': 160, 'h': 32},
+  {'x': 470, 'y': 438, 'w': 160, 'h': 32},
 ];
 
 const List<List<double>> kSpawns = [
-  [90, 200], [90, 520], [1310, 200], [1310, 520],
+  [70, 170], [70, 390], [1030, 170], [1030, 390],
 ];
 
 class _Player {
@@ -583,6 +583,7 @@ class ArenaServer {
                   'y': double.parse(b.y.toStringAsFixed(1)),
                   'a': double.parse(b.a.toStringAsFixed(2)),
                   'team': b.team,
+                  'o': b.owner,
                 })
             .toList(),
       };

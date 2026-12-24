@@ -57,14 +57,19 @@ function guest(name, look) {
   for (let i = 0; i < 30; i++) { if (await A.eval(`window.__arena.state.phase === 'playing'`)) break; await sleep(200); }
   check('2v2 match starts', (await A.eval('window.__arena.state.phase')) === 'playing');
 
-  // everyone moves; verify all four positions change and stay on their team side
-  await sleep(3300);
+  // everyone moves; the server holds players still for a moment at round start,
+  // so wait past that before measuring
+  await sleep(6200);
   const before = await A.eval(`JSON.stringify(window.__arena.state.players.map(p=>({id:p.id,x:Math.round(p.x),y:Math.round(p.y)})))`);
+  // input has to be held, the way a thumb holds the stick, not sent once
   await A.key('keyDown', 'd', 'KeyD', 68);
-  g2.send({ t: 'in', mx: 0, my: 1, aim: 0, fire: 0 });
-  g3.send({ t: 'in', mx: -1, my: 0, aim: 3.14, fire: 0 });
-  g4.send({ t: 'in', mx: 0, my: -1, aim: 3.14, fire: 0 });
-  await sleep(1200);
+  const hold = setInterval(() => {
+    g2.send({ t: 'in', mx: 0, my: 1, aim: 0, fire: 0 });
+    g3.send({ t: 'in', mx: -1, my: 0, aim: 3.14, fire: 0 });
+    g4.send({ t: 'in', mx: 0, my: -1, aim: 3.14, fire: 0 });
+  }, 60);
+  await sleep(2000);
+  clearInterval(hold);
   await A.key('keyUp', 'd', 'KeyD', 68);
   const after = await A.eval(`JSON.stringify(window.__arena.state.players.map(p=>({id:p.id,x:Math.round(p.x),y:Math.round(p.y)})))`);
   const b = JSON.parse(before), a = JSON.parse(after);
@@ -76,11 +81,23 @@ function guest(name, look) {
   check('everyone alive and in the match', alive === 4, 'alive=' + alive);
   await A.shot(OUT + '/11-in-game-2v2.png');
 
-  // host fires; a bullet must exist for the relay to be carrying combat in 2v2 too
-  await A.eval(`(()=>{window.__arena.setInput({aim:0,fire:true});return 1})()`);
-  let bullets = 0;
-  for (let i = 0; i < 15; i++) { bullets = await A.eval('(window.__arena.state.bullets||[]).length'); if (bullets > 0) break; await sleep(120); }
-  check('shooting works in 2v2', bullets > 0, 'bullets=' + bullets);
+  // host fires down the clearest lane (a shot into a wall dies the same tick);
+  // a bullet in the state proves the relay carries combat in 2v2 too
+  const aimInfo = await A.eval(`(()=>{const a=window.__arena;const m=a.state.players.find(p=>p.id===a.myId);const ws=a.walls;
+    const clear=(ang)=>{for(let d=40;d<420;d+=10){const x=m.x+Math.cos(ang)*d,y=m.y+Math.sin(ang)*d;
+      if(ws.some(w=>x>w.x&&x<w.x+w.w&&y>w.y&&y<w.y+w.h))return d;}return 420;};
+    let best=0,bd=0;for(let i=0;i<16;i++){const ang=i*Math.PI/8;const d=clear(ang);if(d>bd){bd=d;best=ang;}}
+    a.setInput({aim:best,fire:true});return {best:Math.round(best*57),bd:Math.round(bd)};})()`);
+  let bullets = 0, diag = {};
+  for (let i = 0; i < 20; i++) {
+    diag = await A.eval(`({b:(window.__arena.state.bullets||[]).length,f:window.__arena.input.fire,ph:window.__arena.state.phase,me:(window.__arena.state.players.find(p=>p.id===window.__arena.myId)||{}).alive})`);
+    bullets = diag.b;
+    if (bullets > 0) break;
+    await sleep(100);
+  }
+  log('fire diag ' + JSON.stringify(diag));
+  await A.eval('window.__arena.setInput({fire:false});1');
+  check('shooting works in 2v2', bullets > 0, 'bullets=' + bullets + ' aim=' + aimInfo.best + 'deg clear=' + aimInfo.bd + 'px ' + JSON.stringify(diag));
   check('no JS exceptions', (await A.eval('1')) && true);
 
   g2.ws.close(); g3.ws.close(); g4.ws.close(); g5.ws.close();

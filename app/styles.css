@@ -80,8 +80,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 .stick.aim .knob{background:rgba(255,120,140,.25);border-color:rgba(255,150,165,.6)}
 .dead{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   background:rgba(90,10,20,.35);font-size:20px;font-weight:900;color:#ffd7dd;text-align:center;padding:20px}
-.killmsg{position:absolute;top:52px;left:0;right:0;text-align:center;font-size:13px;font-weight:800;
-  color:#ffe08a;opacity:0;transition:opacity .3s}
+.killmsg{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;max-width:74%;
+  text-align:center;font-size:12px;font-weight:700;color:#ffe6a6;opacity:0;transition:opacity .35s;
+  background:rgba(6,10,16,.66);border:1px solid rgba(120,160,200,.25);border-radius:999px;
+  padding:6px 14px;line-height:1.35}
 .banner{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:26px;font-weight:900;
   color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .restitle{font-size:24px;font-weight:900}
@@ -110,3 +112,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 #lobbyFooter .card{padding:6px 9px}
 #lobbyFooter #readyBtn{margin-top:1px}
 .credit{display:none}
+
+/* ---------- fire button ---------- */
+.firebtn{position:absolute;right:18px;bottom:16px;width:78px;height:78px;border-radius:50%;
+  pointer-events:auto;color:#fff;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 34% 28%,rgba(255,132,96,.95),rgba(196,32,58,.82));
+  border:2px solid rgba(255,255,255,.38);
+  box-shadow:0 8px 22px rgba(220,40,70,.35),inset 0 2px 10px rgba(255,255,255,.25);
+  transition:transform .06s}
+.firebtn.down{transform:scale(.93);filter:brightness(1.18)}
+.firebtn svg{opacity:.92}
+
+/* ---------- landscape: thumbs on the bottom corners, HUD out of the way ---------- */
+@media (orientation: landscape){
+  .hpwrap{width:200px;height:18px;left:16px;bottom:14px}
+  .hpwrap{width:200px}
+  .stick{width:108px;height:108px}
+  .firebtn{width:86px;height:86px;right:20px;bottom:14px}
+  .hudtop{top:6px}
+  .killmsg{bottom:88px;font-size:12px;max-width:60%}
+  .banner{top:30%;font-size:30px}
+  .dead{font-size:22px}
+}

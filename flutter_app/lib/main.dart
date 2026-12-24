@@ -18,6 +18,8 @@ void main() {
     systemNavigationBarColor: Color(0xFF0A0E14),
     systemNavigationBarIconBrightness: Brightness.light,
   ));
+  SystemChrome.setPreferredOrientations(
+      [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
   runApp(const MbApp());
 }
 
@@ -660,6 +662,19 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     bindToWifi();
+    // the match is played with the phone sideways, like every phone shooter
+    SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  @override
+  void dispose() {
+    // leaving the match puts the phone back the way it was
+    SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
   }
 
   @override
