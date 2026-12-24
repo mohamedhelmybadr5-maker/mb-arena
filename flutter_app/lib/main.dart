@@ -684,12 +684,9 @@ class _GameScreenState extends State<GameScreen> {
       canPop: false,
       onPopInvoked: (didPop) async {
         if (didPop) return;
-        final canBack = await _web?.canGoBack() ?? false;
-        if (canBack) {
-          await _web?.goBack();
-        } else if (mounted) {
-          Navigator.of(context).pop();
-        }
+        // the game is one page with no in-app navigation, so back always leaves
+        // the match: that is what puts the phone back in portrait
+        if (mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
         backgroundColor: kBg,

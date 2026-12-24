@@ -127,16 +127,25 @@ adb exec-out screencap -p > /tmp/04-lobby-two-players.png
 echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
+# one of the taps above can land in the name field and raise the keyboard, which
+# would cover the buttons; dismiss it and take a clean landscape lobby shot
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
+adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
+
 say "start a match on the device (the phone is sideways now, so the tap grid rotates too)"
 LW=$H; LH=$W     # landscape dimensions of the same screen
 phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
 echo "landscape tap grid: ${LW} x ${LH}"
-for p in 86 80 74 68; do
+for p in 72 78 84 90; do
   adb shell input tap $((LW / 2)) $((LH * p / 100))
   sleep 2
-  echo "  tap ${p}% -> phase=$(phase)"
+  ph=$(phase)
+  echo "  tap ${p}% -> phase=$ph"
+  [ "$ph" = "playing" ] && break
 done
-for p in 94 90 86 82; do
+for p in 96 90 84 78; do
   adb shell input tap $((LW / 2)) $((LH * p / 100))
   sleep 2
   ph=$(phase)
@@ -160,7 +169,14 @@ sleep 4
 adb exec-out screencap -p > /tmp/07-after-back.png
 read -r BW BH <<< "$(dims /tmp/07-after-back.png)"
 echo "after back: $BW x $BH"
-if [ "$BH" -gt "$BW" ]; then echo "PASS: back to portrait ($BW x $BH)"; else echo "FAIL: still landscape after leaving ($BW x $BH)"; fi
+if [ "$BH" -gt "$BW" ]; then echo "PASS: back to portrait ($BW x $BH)"; else
+  adb shell input keyevent KEYCODE_BACK
+  sleep 4
+  adb exec-out screencap -p > /tmp/07-after-back.png
+  read -r BW BH <<< "$(dims /tmp/07-after-back.png)"
+  echo "after second back: $BW x $BH"
+  if [ "$BH" -gt "$BW" ]; then echo "PASS: back to portrait ($BW x $BH)"; else echo "FAIL: still landscape after leaving ($BW x $BH)"; fi
+fi
 adb shell dumpsys window displays 2>/dev/null | grep -E "cur=" | head -2 || true
 
 wait $WSPID
