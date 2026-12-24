@@ -12,6 +12,31 @@ APK="${1:-flutter_app/build/app/outputs/flutter-apk/app-release.apk}"
 PKG=com.mohamedbadr.mbarena
 say() { echo; echo "=== $*"; }
 
+say "helper: tap a control by its visible text"
+tap_text() {   # tap_text "افتح اللعبة|Open the game"  -> taps the centre of that node
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui.xml
+  local xy
+  xy=$(python3 - "$1" <<'PYX'
+import re, sys
+want = sys.argv[1].split("|")
+xml = open("/tmp/ui.xml", encoding="utf-8", errors="ignore").read()
+for node in re.findall(r"<node[^>]*>", xml):
+    t = re.search(r'text="([^"]*)"', node)
+    if not t or t.group(1).strip() not in want:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+PYX
+)
+  if [ -n "$xy" ]; then echo "  tap '$1' at $xy"; adb shell input tap $xy; return 0; fi
+  echo "  (text '$1' not on screen)"; return 1
+}
+
 say "install $APK"
 adb install -r "$APK" || { echo "FAIL: adb install failed"; exit 1; }
 adb shell pm list packages | grep -q mbarena && echo "PASS: package installed on the device"
@@ -28,8 +53,13 @@ say "cut the internet, keep the local network (this is the hotspot case)"
 adb root >/dev/null 2>&1
 sleep 3
 adb wait-for-device
-adb shell 'iptables -I OUTPUT 1 ! -d 127.0.0.0/8 ! -d 10.0.0.0/8 ! -d 172.16.0.0/12 ! -d 192.168.0.0/16 -j DROP' \
-  && echo "no-internet rule installed" || echo "WARN: could not install the no-internet rule"
+RULE='iptables -w -I OUTPUT 1 ! -d 127.0.0.0/8 ! -d 10.0.0.0/8 ! -d 172.16.0.0/12 ! -d 192.168.0.0/16 -j DROP'
+if adb shell "$RULE" 2>/dev/null; then
+  echo "PASS: no-internet rule installed (only 127/8 and private ranges leave the phone)"
+else
+  echo "WARN: the emulator image would not take the iptables rule; checking whether it has internet at all instead"
+fi
+adb shell 'iptables -w -L OUTPUT -n' 2>/dev/null | head -4 || true
 adb forward tcp:8080 tcp:8080
 sleep 2
 if adb shell 'ping -c 1 -W 3 8.8.8.8' >/dev/null 2>&1; then
@@ -69,11 +99,17 @@ curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 curl -sS --max-time 5 http://127.0.0.1:8080/ | head -3
 
 say "open the game view"
-for p in 62 68 74 80; do
-  adb shell input tap "$cx" $((H * p / 100))
-  sleep 2
+tap_text "افتح اللعبة|Open the game" || true
+sleep 9
+# the host page must have joined its own lobby: two players once the probe arrives,
+# one right now means the page loaded and joined
+for i in 1 2 3 4 5 6; do
+  P=$(curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"players":\([0-9]*\).*/\1/p')
+  echo "players in the device lobby: ${P:-?} ($i)"
+  [ -n "$P" ] && [ "$P" -ge 1 ] && break
+  tap_text "افتح اللعبة|Open the game" || true
+  sleep 4
 done
-sleep 8
 adb exec-out screencap -p > /tmp/03-game-view.png
 echo "--- lobby state after the host page loaded"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
@@ -86,13 +122,41 @@ adb exec-out screencap -p > /tmp/04-lobby-two-players.png
 echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
-say "try to start a match on the device (best effort, not a hard failure)"
-adb shell input tap "$cx" $((H * 835 / 1000))     # host presses Ready (pinned above the footer)
+say "start a match on the device (the phone is sideways now, so the tap grid rotates too)"
+LW=$H; LH=$W     # landscape dimensions of the same screen
+phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
+echo "landscape tap grid: ${LW} x ${LH}"
+for p in 86 80 74 68; do
+  adb shell input tap $((LW / 2)) $((LH * p / 100))
+  sleep 2
+  echo "  tap ${p}% -> phase=$(phase)"
+done
+for p in 94 90 86 82; do
+  adb shell input tap $((LW / 2)) $((LH * p / 100))
+  sleep 2
+  ph=$(phase)
+  echo "  tap ${p}% -> phase=$ph"
+  [ "$ph" = "playing" ] && break
+done
 sleep 3
-adb shell input tap "$cx" $((H * 905 / 1000))     # Start match (pinned at the bottom)
-sleep 5
 adb exec-out screencap -p > /tmp/06-arena.png
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
+
+say "the match must be played sideways"
+dims() { python3 -c 'import struct,sys;d=open(sys.argv[1],"rb").read(33);w,h=struct.unpack(">II",d[16:24]);print(w,h)' "$1"; }
+read -r AW AH <<< "$(dims /tmp/06-arena.png)"
+echo "arena screenshot: $AW x $AH"
+if [ "$AW" -gt "$AH" ]; then echo "PASS: the arena is landscape ($AW x $AH)"; else echo "FAIL: arena is not landscape ($AW x $AH)"; fi
+adb shell dumpsys window displays 2>/dev/null | grep -E "cur=|mCurrentRotation|mRotation" | head -3 || true
+
+say "leaving the match must return the phone to portrait"
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+adb exec-out screencap -p > /tmp/07-after-back.png
+read -r BW BH <<< "$(dims /tmp/07-after-back.png)"
+echo "after back: $BW x $BH"
+if [ "$BH" -gt "$BW" ]; then echo "PASS: back to portrait ($BW x $BH)"; else echo "FAIL: still landscape after leaving ($BW x $BH)"; fi
+adb shell dumpsys window displays 2>/dev/null | grep -E "cur=" | head -2 || true
 
 wait $WSPID
 cat /tmp/wscheck.log
