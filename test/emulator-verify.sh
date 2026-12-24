@@ -99,8 +99,13 @@ curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 curl -sS --max-time 5 http://127.0.0.1:8080/ | head -3
 
 say "open the game view"
-tap_text "افتح اللعبة|Open the game" || true
-sleep 9
+# Flutter renders to a canvas, so uiautomator cannot see the button text; tap the
+# band where the "open the game" button sits and confirm the page actually joined
+for p in 62 68 74 80 58 86; do
+  adb shell input tap "$cx" $((H * p / 100))
+  sleep 2
+done
+sleep 8
 # the host page must have joined its own lobby: two players once the probe arrives,
 # one right now means the page loaded and joined
 for i in 1 2 3 4 5 6; do
