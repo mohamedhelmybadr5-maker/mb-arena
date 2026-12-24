@@ -142,11 +142,14 @@ adb shell input tap 6 6
 sleep 2
 # in landscape the lobby is a scrolling card beside the arena preview, so the
 # ready and start buttons sit below the fold: scroll the card to the bottom
-for i in 1 2 3; do
-  adb shell input swipe $((LW * 3 / 4)) $((LH * 88 / 100)) $((LW * 3 / 4)) $((LH * 18 / 100)) 220
+# start the swipe in the middle of the card: a swipe that begins on the character
+# row is swallowed by that horizontal scroller and never scrolls the page
+for i in 1 2 3 4; do
+  adb shell input swipe $((LW * 3 / 4)) $((LH * 55 / 100)) $((LW * 3 / 4)) $((LH * 10 / 100)) 260
   sleep 1
 done
 sleep 1
+adb exec-out screencap -p > /tmp/03c-lobby-scrolled.png
 echo "keyboard up after closing: $(ime_up && echo yes || echo no)"
 adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
 adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
