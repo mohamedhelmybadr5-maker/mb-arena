@@ -139,6 +139,13 @@ close_ime() {
 close_ime
 adb shell input tap 6 6
 sleep 2
+# in landscape the lobby is a scrolling card beside the arena preview, so the
+# ready and start buttons sit below the fold: scroll the card to the bottom
+for i in 1 2 3; do
+  adb shell input swipe $((LW * 3 / 4)) $((LH * 88 / 100)) $((LW * 3 / 4)) $((LH * 18 / 100)) 220
+  sleep 1
+done
+sleep 1
 echo "keyboard up after closing: $(ime_up && echo yes || echo no)"
 adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
 adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
@@ -149,7 +156,7 @@ phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase
 echo "landscape tap grid: ${LW} x ${LH}"
 for p in 72 78 84 90; do
   close_ime
-  adb shell input tap $((LW / 2)) $((LH * p / 100))
+  adb shell input tap $((LW * 3 / 4)) $((LH * p / 100))
   sleep 2
   ph=$(phase)
   echo "  tap ${p}% -> phase=$ph"
@@ -157,7 +164,7 @@ for p in 72 78 84 90; do
 done
 for p in 96 90 84 78 72; do
   close_ime
-  adb shell input tap $((LW / 2)) $((LH * p / 100))
+  adb shell input tap $((LW * 3 / 4)) $((LH * p / 100))
   sleep 2
   ph=$(phase)
   echo "  tap ${p}% -> phase=$ph"
