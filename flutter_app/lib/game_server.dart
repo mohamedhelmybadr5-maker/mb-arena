@@ -40,6 +40,7 @@ const List<List<double>> kSpawns = [
 ];
 
 int _shots = 0;
+double _pageW = 0, _pageH = 0, _pageDpr = 1;
 
 class _Player {
   _Player(this.id, this.ws, this.team);
@@ -201,6 +202,7 @@ class ArenaServer {
           'firing': _players.values.where((p) => p.fire).length,
           'fireFlags': _players.values.map((p) => p.fire ? 1 : 0).toList(),
           'hold': holdLeft > 0 ? holdLeft : 0,
+          'page': '${_pageW.round()}x${_pageH.round()}@${_pageDpr}',
         }));
         await res.close();
         return;
@@ -352,6 +354,11 @@ class ArenaServer {
         break;
       case 'rematch':
         if (isHost && phase == 'matchEnd') _toLobby();
+        break;
+      case 'size':
+        _pageW = (m['w'] as num?)?.toDouble() ?? 0;
+        _pageH = (m['h'] as num?)?.toDouble() ?? 0;
+        _pageDpr = (m['dpr'] as num?)?.toDouble() ?? 1;
         break;
       case 'in':
         p.mx = ((m['mx'] as num?)?.toDouble() ?? 0).clamp(-1.0, 1.0).toDouble();

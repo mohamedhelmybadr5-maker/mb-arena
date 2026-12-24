@@ -296,6 +296,11 @@ let prevHp = 100;
 let toastTimer = 0;
 
 /* ============================== network ============================== */
+function sendSize() {
+  try { send({ t: 'size', w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 }); } catch (e) {}
+}
+window.addEventListener('resize', () => { resize(); sendSize(); });
+
 function send(o) {
   if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} }
 }
@@ -994,6 +999,8 @@ resize();
 applyLang();
 $('nameInput').value = myName;
 connect();
+sendSize();
+setInterval(sendSize, 4000);
 requestAnimationFrame(frame);
 
 // test hook (used by the automated play test)

@@ -124,7 +124,7 @@ node test/ws-check.mjs 8080 > /tmp/wscheck.log 2>&1 &
 WSPID=$!
 sleep 4
 adb exec-out screencap -p > /tmp/04-lobby-two-players.png
-echo "--- lobby state with the guest in it"
+echo "--- lobby state with the guest in it (page = the WebView's real viewport)"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
 say "start a match on the device"
@@ -152,7 +152,7 @@ tap_xy() { adb shell input tap $1 $2; sleep 2; }
 for xp in 74 60 68 52 44 80; do
   close_ime
   tap_xy $((LW * xp / 100)) $((LH * 90 / 100))
-  ph=$(phase); echo "  tap ready at ${xp}% -> phase=$ph"
+  ph=$(phase); echo "  tap ready at ${xp}% -> phase=$ph page=$(curl -sS --max-time 3 http://127.0.0.1:8080/stats | sed -n 's/.*"page":"\([^"]*\)".*/\1/p')"
 done
 for xp in 59 74 50 66 42 80; do
   close_ime
