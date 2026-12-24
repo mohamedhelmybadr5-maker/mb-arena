@@ -228,31 +228,35 @@ class MbLogo extends StatelessWidget {
   }
 }
 
-/// Finds a LAN IPv4 address, preferring Wi-Fi / hotspot interfaces.
-Future<String?> lanIp() async {
+/// Every usable LAN IPv4 address, most likely first.
+/// A phone that is running a hotspot usually has two: the hotspot interface
+/// (ap0 / swlan0 / wlan1) and, if it is also on a Wi-Fi network, wlan0.
+/// The host screen shows the first one and lets him pick another if the
+/// address friends should type is not the one on top.
+Future<List<String>> lanIps() async {
+  final scored = <MapEntry<String, int>>[];
   try {
     final ifaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLinkLocal: false);
-    String? best;
-    int bestScore = -1;
     for (final i in ifaces) {
+      final n = i.name.toLowerCase();
       for (final a in i.addresses) {
         final ip = a.address;
         if (ip.startsWith('127.')) continue;
         var score = 1;
-        final n = i.name.toLowerCase();
-        if (n.startsWith('wlan') || n.startsWith('ap') || n.startsWith('swlan') || n.contains('wifi')) {
-          score = 3;
-        } else if (ip.startsWith('192.168.')) {
-          score = 2;
+        if (n.startsWith('ap') || n.startsWith('swlan') || n.startsWith('softap') || n.startsWith('wlan1')) {
+          score = 6; // hotspot / access point
+        } else if (n.startsWith('wlan')) {
+          score = 4;
+        } else if (n.startsWith('eth') || n.startsWith('rndis') || n.startsWith('usb')) {
+          score = 3; // usb tethering
         }
         if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) score += 1;
-        if (score > bestScore) { bestScore = score; best = ip; }
+        scored.add(MapEntry(ip, score));
       }
     }
-    return best;
-  } catch (_) {
-    return null;
-  }
+  } catch (_) {}
+  scored.sort((a, b) => b.value.compareTo(a.value));
+  return scored.map((e) => e.key).toList();
 }
 
 // ------------------------------------------------------------------ HOST
@@ -266,7 +270,8 @@ class HostScreen extends StatefulWidget {
 class _HostScreenState extends State<HostScreen> {
   ArenaServer? _server;
   int? _port;
-  String? _ip;
+  List<String> _ips = const [];
+  int _primary = 0;
   String? _error;
 
   @override
@@ -285,12 +290,12 @@ class _HostScreenState extends State<HostScreen> {
         port: 8080,
       );
       final p = await server.start();
-      final ip = await lanIp();
+      final ips = await lanIps();
       if (!mounted) return;
       setState(() {
         _server = server;
         _port = p;
-        _ip = ip;
+        _ips = ips;
       });
     } catch (e) {
       if (!mounted) return;
@@ -307,7 +312,7 @@ class _HostScreenState extends State<HostScreen> {
   @override
   Widget build(BuildContext context) {
     final rtl = gArabic;
-    final url = _ip == null ? null : 'http://$_ip:$_port/';
+    final url = _ips.isEmpty ? null : 'http://${_ips[_primary]}:$_port/';
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
@@ -370,6 +375,31 @@ class _HostScreenState extends State<HostScreen> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 11.5, color: Colors.white54),
                         ),
+                        if (_ips.length > 1) ...[
+                          const SizedBox(height: 8),
+                          Text(tr('عناوين أخرى على هذا الهاتف — اختر العنوان الذي يراه أصدقاؤك',
+                                  'Other addresses on this phone — pick the one your friends can reach'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 6,
+                            children: [
+                              for (var i = 0; i < _ips.length; i++)
+                                ChoiceChip(
+                                  label: Text(_ips[i],
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(fontSize: 11)),
+                                  selected: i == _primary,
+                                  onSelected: (_) => setState(() => _primary = i),
+                                  selectedColor: kGreen.withOpacity(0.25),
+                                  backgroundColor: const Color(0xFF0B131C),
+                                  side: const BorderSide(color: kLine),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -384,7 +414,7 @@ class _HostScreenState extends State<HostScreen> {
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       // the host page gets the LAN address so the in-game lobby
                       // shows the address friends must type, not 127.0.0.1
-                      builder: (_) => GameScreen(url: '$url?host=1&ip=$_ip&port=$_port'),
+                      builder: (_) => GameScreen(url: '$url?host=1&ip=${_ips[_primary]}&port=$_port'),
                     )),
                     child: Text(tr('افتح اللعبة', 'Open the game'),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
@@ -435,6 +465,7 @@ class _JoinScreenState extends State<JoinScreen> {
   final TextEditingController _ctrl = TextEditingController(text: lastAddress);
   bool _busy = false;
   String? _error;
+  String? _lastUrl;
 
   static String lastAddress = '';
 
@@ -462,6 +493,7 @@ class _JoinScreenState extends State<JoinScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _lastUrl = raw;
         _error = tr('لم أجد المضيف على هذا العنوان. تأكد أن الهاتفين على نفس الشبكة وأن الاستضافة مفتوحة.',
             'No host answered at that address. Check both phones are on the same network and hosting is on.');
       });
@@ -549,6 +581,21 @@ class _JoinScreenState extends State<JoinScreen> {
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Color(0xFFFF9AA8), fontSize: 12.5)),
+                  if (_lastUrl != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        side: const BorderSide(color: kLine),
+                        foregroundColor: Colors.white70,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => GameScreen(url: _lastUrl!)),
+                      ),
+                      child: Text(tr('المتابعة على أي حال', 'Try anyway')),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 16),
                 ElevatedButton(
