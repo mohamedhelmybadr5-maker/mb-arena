@@ -127,6 +127,9 @@ adb exec-out screencap -p > /tmp/04-lobby-two-players.png
 echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
+say "start a match on the device"
+phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
+
 # a tap can land in the name field and raise the keyboard, which covers the
 # buttons. BACK closes the keyboard when it is up (and only then: with no keyboard
 # BACK leaves the match on purpose), so close it conditionally.
@@ -142,35 +145,19 @@ adb shell input tap 6 6
 sleep 2
 # in landscape the lobby is a scrolling card beside the arena preview, so the
 # ready and start buttons sit below the fold: scroll the card to the bottom
-# start the swipe in the middle of the card: a swipe that begins on the character
-# row is swallowed by that horizontal scroller and never scrolls the page
-for i in 1 2 3 4; do
-  adb shell input swipe $((LW * 3 / 4)) $((LH * 55 / 100)) $((LW * 3 / 4)) $((LH * 10 / 100)) 260
-  sleep 1
-done
-sleep 1
-adb exec-out screencap -p > /tmp/03c-lobby-scrolled.png
-echo "keyboard up after closing: $(ime_up && echo yes || echo no)"
-adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
-adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
-
-say "start a match on the device"
-phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
-echo "landscape tap grid: ${LW} x ${LH}"
-for p in 72 78 84 90; do
+# the landscape lobby pins Ready and Start in a bottom row, so no scrolling is
+# needed; measured at 640x320: ready ~74% across, start ~59% across, 90% down
+adb exec-out screencap -p > /tmp/03c-lobby-landscape.png
+tap_xy() { adb shell input tap $1 $2; sleep 2; }
+for xp in 74 60 68 52 44 80; do
   close_ime
-  adb shell input tap $((LW * 3 / 4)) $((LH * p / 100))
-  sleep 2
-  ph=$(phase)
-  echo "  tap ${p}% -> phase=$ph"
-  [ "$ph" = "playing" ] && break
+  tap_xy $((LW * xp / 100)) $((LH * 90 / 100))
+  ph=$(phase); echo "  tap ready at ${xp}% -> phase=$ph"
 done
-for p in 96 90 84 78 72; do
+for xp in 59 74 50 66 42 80; do
   close_ime
-  adb shell input tap $((LW * 3 / 4)) $((LH * p / 100))
-  sleep 2
-  ph=$(phase)
-  echo "  tap ${p}% -> phase=$ph"
+  tap_xy $((LW * xp / 100)) $((LH * 90 / 100))
+  ph=$(phase); echo "  tap start at ${xp}% -> phase=$ph"
   [ "$ph" = "playing" ] && break
 done
 sleep 3

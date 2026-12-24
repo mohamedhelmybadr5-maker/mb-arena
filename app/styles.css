@@ -129,6 +129,27 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;color:#e9f0f8;
 
 /* ---------- landscape: thumbs on the bottom corners, HUD out of the way ---------- */
 @media (orientation: landscape){
+  /* the lobby must fit 320px of height with Ready and Start always in frame:
+     compact header, one action row pinned at the bottom, list scrolls between */
+  #lobby{gap:4px;padding:5px}
+  .topbar{padding:0}
+  .logo{width:26px;height:26px;font-size:12px;border-radius:8px}
+  .brandtxt{font-size:13px;letter-spacing:1px}
+  .chip{padding:4px 10px;font-size:11px}
+  .joinbox{padding:4px 8px;gap:2px}
+  .joinbox .hint{display:none}
+  .url{font-size:13px}
+  #lobbyScroll{gap:4px}
+  #lobbyScroll .card{padding:5px 8px}
+  #lobbyFooter{flex-direction:row;align-items:center;gap:6px;max-height:36%}
+  #lobbyFooter .card{flex:0 0 auto;padding:4px 6px;gap:4px}
+  #lobbyFooter .hint{display:none}
+  #lobbyFooter #startHint{display:none}
+  #lobbyFooter .modeBtn{padding:6px 12px;font-size:13px}
+  #lobbyFooter .btn{padding:9px 16px;font-size:14px;white-space:nowrap}
+  #lobbyFooter .btn.wide{width:auto}
+  #lobbyFooter #lobbyMsg{flex:1 1 auto;min-height:0;margin:0;font-size:10.5px;text-align:end}
+  #lobbyFooter #readyBtn{margin-top:0}
   .hpwrap{width:200px;height:18px;left:16px;bottom:14px}
   .hpwrap{width:200px}
   .stick{width:108px;height:108px}

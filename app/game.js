@@ -430,6 +430,9 @@ function onState() {
   if (ph !== prevPhase) {
     if (ph === 'playing') {
       pred.active = false; particles.length = 0;
+      // drop focus and the soft keyboard when the match starts, so the first
+      // BACK leaves the match instead of only closing the keyboard
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (!window.__hintShown && state.roundNo <= 1) {
         window.__hintShown = true;
         showCtrlHint();
