@@ -24,7 +24,8 @@ ws.onclose = () => { closed = true; };
   console.log(`PASS guest is in the device lobby (${state.players.length} players: ${state.players.map((p) => p.name + '/' + (p.team === 0 ? 'blue' : 'red')).join(', ')})`);
   console.log(`PASS lobby state received over the device relay (phase=${state.phase}, mode=${state.mode})`);
   console.log(`INFO host page already connected: ${others.length > 0}`);
-  await sleep(400);
+  // stay connected for a while so a screenshot taken now shows the guest in the lobby
+  await sleep(12000);
   ws.close();
   process.exit(0);
 })();

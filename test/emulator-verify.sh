@@ -79,15 +79,39 @@ echo "--- lobby state after the host page loaded"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
 say "a guest joins over the device WebSocket relay"
-node test/ws-check.mjs 8080 || { echo "FAIL: device WebSocket relay"; adb exec-out screencap -p > /tmp/00-fail-ws.png; exit 1; }
-sleep 2
+node test/ws-check.mjs 8080 > /tmp/wscheck.log 2>&1 &
+WSPID=$!
+sleep 4
 adb exec-out screencap -p > /tmp/04-lobby-two-players.png
 echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
+say "try to start a match on the device (best effort, not a hard failure)"
+adb shell input tap "$cx" $((H * 755 / 1000))     # host presses Ready
+sleep 3
+adb shell input swipe "$cx" $((H * 70 / 100)) "$cx" $((H * 45 / 100)) 300
+sleep 2
+adb shell input tap "$cx" $((H * 85 / 100))       # Start match
+sleep 4
+adb exec-out screencap -p > /tmp/06-arena.png
+curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
+
+wait $WSPID
+cat /tmp/wscheck.log
+grep -q "PASS device WebSocket welcome" /tmp/wscheck.log || { echo "FAIL: device WebSocket relay"; exit 1; }
+
 say "home screen: icon and label"
 adb shell input keyevent KEYCODE_HOME
-sleep 4
+sleep 3
+adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 25 / 100)) 300   # open the app drawer
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb shell cat /sdcard/ui.xml 2>/dev/null | tr ">" "\n" | grep -o 'text="[^"]*"' | sort -u | head -40 || true
+if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "Multi-fight"; then
+  echo "PASS: launcher shows the label Multi-fight"
+else
+  echo "WARN: Multi-fight not found in the launcher dump"
+fi
 adb exec-out screencap -p > /tmp/05-launcher.png
 adb shell dumpsys window | grep -E "mCurrentFocus" || true
 
