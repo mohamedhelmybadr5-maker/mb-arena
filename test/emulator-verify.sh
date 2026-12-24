@@ -87,12 +87,10 @@ echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
 say "try to start a match on the device (best effort, not a hard failure)"
-adb shell input tap "$cx" $((H * 755 / 1000))     # host presses Ready
+adb shell input tap "$cx" $((H * 835 / 1000))     # host presses Ready (pinned above the footer)
 sleep 3
-adb shell input swipe "$cx" $((H * 70 / 100)) "$cx" $((H * 45 / 100)) 300
-sleep 2
-adb shell input tap "$cx" $((H * 85 / 100))       # Start match
-sleep 4
+adb shell input tap "$cx" $((H * 905 / 1000))     # Start match (pinned at the bottom)
+sleep 5
 adb exec-out screencap -p > /tmp/06-arena.png
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 

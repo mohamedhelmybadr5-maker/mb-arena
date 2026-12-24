@@ -5,6 +5,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
 let id = null, state = null, closed = false;
 ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: 'ProbeGuest', look: 'ninja' }));
+setTimeout(() => { try { ws.send(JSON.stringify({ t: 'ready', ready: true })); } catch (e) {} }, 1500);
 ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
   if (m.t === 'welcome') id = m.id;
