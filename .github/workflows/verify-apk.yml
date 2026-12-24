@@ -1,0 +1,64 @@
+name: التحقق من APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'رقم تشغيل البناء (اتركه فارغًا لأحدث بناء ناجح)'
+        required: false
+        default: ''
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: تنزيل APK من بناء سابق
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RID="${{ github.event.inputs.run_id }}"
+          if [ -z "$RID" ]; then
+            RID=$(gh run list -R "$GITHUB_REPOSITORY" -w "بناء APK" -s success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          echo "run=$RID"
+          gh run download "$RID" -R "$GITHUB_REPOSITORY" -n mbarena-apk -D apk
+          ls -la apk
+
+      - name: تمكين تسريع المحاكي (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "no /dev/kvm on this runner"
+
+      - name: التحقق على محاكي أندرويد 11
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            bash test/emulator-verify.sh apk/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: |
+            /tmp/*.png
+            /tmp/logcat.txt
+          if-no-files-found: warn

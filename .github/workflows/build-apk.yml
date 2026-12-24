@@ -127,58 +127,10 @@ jobs:
           arch: x86_64
           disable-animations: true
           disable-linux-hw-accel: false
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -x
-            APK=flutter_app/build/app/outputs/flutter-apk/app-release.apk
-            adb install -r "$APK"
-            adb shell pm list packages | grep mbarena
-            echo "--- application label as Android sees it"
-            adb shell cmd package resolve-activity --brief com.mohamedbadr.mbarena || true
-            adb logcat -c
-            # open hosting directly through the app's deep link
-            adb shell am start -W -a android.intent.action.VIEW -d "mbarena://host" com.mohamedbadr.mbarena
-            sleep 15
-            adb exec-out screencap -p > /tmp/01-host-screen.png
-            echo "--- is the in-app server listening?"
-            adb shell "cat /proc/net/tcp /proc/net/tcp6" | head -30 || true
-            adb forward tcp:8080 tcp:8080
-            for i in 1 2 3 4 5; do
-              if curl -sS --max-time 4 http://127.0.0.1:8080/ping | grep -q ok; then echo "PING OK"; break; fi
-              echo "waiting for the server... ($i)"; sleep 3
-            done
-            curl -sS --max-time 5 http://127.0.0.1:8080/ping || (echo "FAIL: in-app HTTP server not reachable"; exit 1)
-            echo
-            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
-            curl -sS --max-time 5 http://127.0.0.1:8080/ | head -5
-            # open the game view: the primary button sits in the lower half of the
-            # host screen; sweep a few points so a layout shift cannot make this miss
-            adb shell wm size
-            for y in 1200 1300 1400; do
-              adb shell input tap 540 $y
-              sleep 3
-              adb shell dumpsys window | grep -q "mbarena" && true
-            done
-            sleep 6
-            adb exec-out screencap -p > /tmp/02-game-view.png
-            echo "--- lobby state after the host page loaded"
-            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
-            # a guest joins over the same WebSocket relay
-            node test/ws-check.mjs 8080 || (echo "FAIL: device WebSocket relay"; exit 1)
-            curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
-            sleep 2
-            adb exec-out screencap -p > /tmp/03-lobby-two-players.png
-            # launcher icon + Arabic label on the home screen
-            adb shell input keyevent KEYCODE_HOME
-            sleep 4
-            adb exec-out screencap -p > /tmp/04-launcher.png
-            adb logcat -d > /tmp/logcat.txt || true
-            echo "--- focus"; adb shell dumpsys window | grep -E "mCurrentFocus" || true
-            echo "--- errors"; grep -iE "cleartext|FATAL|crash" /tmp/logcat.txt | head -20 || true
-            if grep -qi "FATAL EXCEPTION" /tmp/logcat.txt; then echo "FAIL: app crashed"; exit 1; fi
-            if grep -qi "CLEARTEXT_NOT_PERMITTED" /tmp/logcat.txt; then echo "FAIL: cleartext blocked"; exit 1; fi
-            echo "EMULATOR VERIFICATION DONE"
+            bash test/emulator-verify.sh flutter_app/build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
