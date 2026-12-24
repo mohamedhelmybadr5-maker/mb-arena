@@ -96,5 +96,7 @@ adb shell 'iptables -D OUTPUT 1' >/dev/null 2>&1 || true
 adb logcat -d > /tmp/logcat.txt || true
 if grep -qi "FATAL EXCEPTION" /tmp/logcat.txt; then echo "FAIL: app crashed"; exit 1; fi
 if grep -qi "CLEARTEXT_NOT_PERMITTED" /tmp/logcat.txt; then echo "FAIL: cleartext blocked"; exit 1; fi
-grep -iE "flutter" /tmp/logcat.txt | tail -8 || true
+echo "--- Wi-Fi network binding (guest traffic must not go over mobile data)"
+grep -i "MBFIGHT" /tmp/logcat.txt | tail -5 || echo "WARN: no MBFIGHT line in logcat"
+grep -iE "flutter" /tmp/logcat.txt | tail -6 || true
 echo "EMULATOR VERIFICATION DONE"

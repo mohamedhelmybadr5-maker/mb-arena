@@ -72,6 +72,67 @@ jobs:
                   s = s.replace('<application', perm + '\n    <application', 1)
           m.write_text(s, encoding='utf-8')
           print(s)
+
+          # ---- MainActivity: bind the process to the Wi-Fi network so a guest on
+          # a hotspot with no internet does not send its traffic over mobile data
+          kt = pathlib.Path('android/app/src/main/kotlin/com/mohamedbadr/mbarena/MainActivity.kt')
+          kt.parent.mkdir(parents=True, exist_ok=True)
+          kt.write_text('''package com.mohamedbadr.mbarena
+
+          import android.content.Context
+          import android.net.ConnectivityManager
+          import android.net.Network
+          import android.net.NetworkCapabilities
+          import android.util.Log
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              private val channel = "mbfight/net"
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel)
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "bindWifi" -> result.success(bindToWifi())
+                              "unbind" -> {
+                                  val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                                  cm.bindProcessToNetwork(null)
+                                  result.success(true)
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+              }
+
+              // A phone on a hotspot has no internet on that Wi-Fi, and Android then
+              // sends the app traffic out over mobile data. Binding the process to the
+              // Wi-Fi network keeps the game on the local network.
+              private fun bindToWifi(): Boolean {
+                  return try {
+                      val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                      var wifi: Network? = null
+                      for (n in cm.allNetworks) {
+                          val caps = cm.getNetworkCapabilities(n) ?: continue
+                          if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { wifi = n; break }
+                      }
+                      if (wifi == null) {
+                          Log.i("MBFIGHT", "bindWifi: no wifi network")
+                          return false
+                      }
+                      val ok = cm.bindProcessToNetwork(wifi)
+                      Log.i("MBFIGHT", "bindWifi: " + ok)
+                      ok
+                  } catch (e: Exception) {
+                      Log.i("MBFIGHT", "bindWifi failed: " + e.message)
+                      false
+                  }
+              }
+          }
+          ''', encoding='utf-8')
+          print(kt.read_text())
           PY
 
       - name: تنزيل الحزم

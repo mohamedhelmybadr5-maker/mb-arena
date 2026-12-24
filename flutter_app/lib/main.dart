@@ -11,6 +11,7 @@ import 'scan_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  bindToWifi().then((ok) => debugPrint('MBFIGHT bindWifi: $ok'));
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Color(0xFF0A0E14),
     statusBarIconBrightness: Brightness.light,
@@ -18,6 +19,21 @@ void main() {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   runApp(const MbApp());
+}
+
+/// A phone joined to a hotspot has no internet on that Wi-Fi, and Android then
+/// sends the app's own traffic out over mobile data, which is why a guest can
+/// fail to reach the host even though both are on the same hotspot. Binding the
+/// process to the Wi-Fi network keeps game traffic on the local network.
+const MethodChannel _netChannel = MethodChannel('mbfight/net');
+
+Future<bool> bindToWifi() async {
+  try {
+    final ok = await _netChannel.invokeMethod<bool>('bindWifi');
+    return ok ?? false;
+  } catch (_) {
+    return false;
+  }
 }
 
 const Color kBg = Color(0xFF0A0E14);
@@ -480,6 +496,7 @@ class _JoinScreenState extends State<JoinScreen> {
       return;
     }
     setState(() { _busy = true; _error = null; });
+    await bindToWifi();
     // confirm the host is reachable before opening the game view
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
@@ -614,8 +631,8 @@ class _JoinScreenState extends State<JoinScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  tr('تأكد أن الهاتفين على نفس شبكة الواي فاي أو على نقطة اتصال واحدة.',
-                      'Both phones must be on the same Wi-Fi or the same hotspot.'),
+                  tr('تأكد أن الهاتفين على نفس شبكة الواي فاي أو على نقطة اتصال واحدة.\nإذا لم يتصل، أغلق بيانات الموبايل مؤقتًا ثم حاول مرة أخرى.',
+                      'Both phones must be on the same Wi-Fi or the same hotspot.\nIf it will not connect, turn mobile data off for a moment and try again.'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 11.5, color: Colors.white38),
                 ),
@@ -638,6 +655,12 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   InAppWebViewController? _web;
+
+  @override
+  void initState() {
+    super.initState();
+    bindToWifi();
+  }
 
   @override
   Widget build(BuildContext context) {
