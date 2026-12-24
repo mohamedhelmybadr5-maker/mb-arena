@@ -127,11 +127,19 @@ adb exec-out screencap -p > /tmp/04-lobby-two-players.png
 echo "--- lobby state with the guest in it"
 curl -sS --max-time 5 http://127.0.0.1:8080/stats; echo
 
-# one of the taps above can land in the name field and raise the keyboard, which
-# would cover the buttons. ESC dismisses the keyboard without leaving the match
-# (BACK now leaves the match on purpose, so it must not be used here).
-adb shell input keyevent KEYCODE_ESCAPE
+# a tap can land in the name field and raise the keyboard, which covers the
+# buttons. BACK closes the keyboard when it is up (and only then: with no keyboard
+# BACK leaves the match on purpose), so close it conditionally.
+ime_up() { adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; }
+close_ime() {
+  for i in 1 2 3; do
+    if ime_up; then adb shell input keyevent KEYCODE_BACK; sleep 1; else return 0; fi
+  done
+}
+close_ime
+adb shell input tap 6 6
 sleep 2
+echo "keyboard up after closing: $(ime_up && echo yes || echo no)"
 adb exec-out screencap -p > /tmp/03b-lobby-landscape.png
 adb shell dumpsys input_method | grep -m1 -i "mInputShown" || true
 
@@ -140,13 +148,15 @@ LW=$H; LH=$W     # landscape dimensions of the same screen
 phase() { curl -sS --max-time 4 http://127.0.0.1:8080/stats | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p'; }
 echo "landscape tap grid: ${LW} x ${LH}"
 for p in 72 78 84 90; do
+  close_ime
   adb shell input tap $((LW / 2)) $((LH * p / 100))
   sleep 2
   ph=$(phase)
   echo "  tap ${p}% -> phase=$ph"
   [ "$ph" = "playing" ] && break
 done
-for p in 96 90 84 78; do
+for p in 96 90 84 78 72; do
+  close_ime
   adb shell input tap $((LW / 2)) $((LH * p / 100))
   sleep 2
   ph=$(phase)
