@@ -70,15 +70,6 @@ jobs:
           for perm in perms:
               if perm.split('"')[1] not in s:
                   s = s.replace('<application', perm + '\n    <application', 1)
-          # deep link: mbarena://host opens hosting directly
-          if 'mbarena' not in s:
-              s = s.replace('</activity>', '''    <intent-filter>
-                    <action android:name="android.intent.action.VIEW" />
-                    <category android:name="android.intent.category.DEFAULT" />
-                    <category android:name="android.intent.category.BROWSABLE" />
-                    <data android:scheme="mbarena" android:host="host" />
-                </intent-filter>
-            </activity>''', 1)
           m.write_text(s, encoding='utf-8')
           print(s)
           PY

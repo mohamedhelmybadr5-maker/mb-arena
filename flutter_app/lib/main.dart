@@ -17,10 +17,7 @@ void main() {
     systemNavigationBarColor: Color(0xFF0A0E14),
     systemNavigationBarIconBrightness: Brightness.light,
   ));
-  // `adb shell am start -d mbarena://host` (or a future NFC/QR deep link)
-  // opens the hosting screen directly.
-  final route = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
-  runApp(MbApp(startHosting: route.contains('mbarena://host')));
+  runApp(const MbApp());
 }
 
 const Color kBg = Color(0xFF0A0E14);
@@ -34,8 +31,7 @@ bool gArabic = true;
 String tr(String ar, String en) => gArabic ? ar : en;
 
 class MbApp extends StatefulWidget {
-  const MbApp({super.key, this.startHosting = false});
-  final bool startHosting;
+  const MbApp({super.key});
   @override
   State<MbApp> createState() => _MbAppState();
 }
@@ -54,9 +50,7 @@ class _MbAppState extends State<MbApp> {
         useMaterial3: true,
         colorScheme: const ColorScheme.dark(primary: kGreen, surface: kCard),
       ),
-      home: widget.startHosting
-          ? HostScreen(rebuild: () => setState(() {}))
-          : HomeScreen(onToggleLang: _toggleLang, rebuild: () => setState(() {})),
+      home: HomeScreen(onToggleLang: _toggleLang, rebuild: () => setState(() {})),
     );
   }
 }
@@ -74,18 +68,24 @@ class HomeScreen extends StatelessWidget {
       child: Scaffold(
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    const MbLogo(size: 44),
+                    const MbLogo(size: 40),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'Multi-fight',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          'Multi-fight',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                     TextButton(
@@ -95,10 +95,11 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   tr('لعبة تصويب جماعية على شبكة واحدة — بدون إنترنت', 'Local network arena shooter — no internet'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12.5),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  maxLines: 2,
                 ),
                 const Spacer(),
                 _BigButton(
